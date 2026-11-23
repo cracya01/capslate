@@ -449,8 +449,10 @@ struct TranslateView: View {
                 }
                 .background(SizeReporter { contentH = $0.height; fitWindow() })
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .scrollIndicators(.never)
+            // Clip to a rounded rect matching the cards, so content scrolled out of view
+            // never draws over the language bar when the window is capped by the screen.
+            .clipShape(RoundedRectangle(cornerRadius: CC.tileRadius, style: .continuous))
             .frame(minHeight: 60)
         }
     }
