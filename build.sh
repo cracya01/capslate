@@ -1,18 +1,18 @@
 #!/bin/bash
-# Build Translator.app in a system temp dir, install it to /Applications, relaunch.
-# The temp build dir is removed afterwards, so only /Applications/Translator.app remains.
+# Build Capslate.app in a system temp dir, install it to /Applications, relaunch.
+# The temp build dir is removed afterwards, so only /Applications/Capslate.app remains.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 WORK=$(mktemp -d -t translator-build)
 trap 'rm -rf "$WORK"' EXIT
-APP="$WORK/Translator.app"
+APP="$WORK/Capslate.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O -swift-version 5 -parse-as-library \
   -target arm64-apple-macos26.0 \
   Core.swift Engines.swift TranslateUI.swift SettingsUI.swift Translator.swift \
-  -o "$APP/Contents/MacOS/Translator"
+  -o "$APP/Contents/MacOS/Capslate"
 
 cp Info.plist "$APP/Contents/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
@@ -27,9 +27,11 @@ else
   codesign --force --sign - "$APP"
 fi
 
+# Versions before the rename ran as "Translator".
+pkill -x Capslate || true
 pkill -x Translator || true
 sleep 1
-rm -rf /Applications/Translator.app
-ditto "$APP" /Applications/Translator.app
-open /Applications/Translator.app
-echo "Installed /Applications/Translator.app"
+rm -rf /Applications/Capslate.app
+ditto "$APP" /Applications/Capslate.app
+open /Applications/Capslate.app
+echo "Installed /Applications/Capslate.app"

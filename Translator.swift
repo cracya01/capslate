@@ -172,7 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(opts)
             tw.model.reset()
-            tw.model.setStatus("划词翻译需要「辅助功能」权限：在系统设置里打开 Translator 的开关，再试一次。", error: true)
+            tw.model.setStatus("划词翻译需要「辅助功能」权限：在系统设置里打开 Capslate 的开关，再试一次。", error: true)
             tw.show()
             return
         }
@@ -196,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             tw.model.reset()
-            tw.model.setStatus("截图需要「屏幕录制」权限：在系统设置里打开 Translator 的开关，然后退出并重新打开本软件。", error: true)
+            tw.model.setStatus("截图需要「屏幕录制」权限：在系统设置里打开 Capslate 的开关，然后退出并重新打开本软件。", error: true)
             tw.show()
             return
         }

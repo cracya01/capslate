@@ -29,12 +29,12 @@ macOS 菜单栏截图翻译工具：按一下快捷键，框选屏幕上任意�
 ## 下载安装
 
 1. 到 [Releases](https://github.com/cracya01/capslate/releases) 下载最新的 `Capslate-*.dmg`，双击打开
-2. 把 `Translator.app` 拖进 `Applications` 文件夹
+2. 把 `Capslate.app` 拖进 `Applications` 文件夹
 3. **首次打开需要手动放行**：app 没有经过苹果公证，直接双击会提示「无法验证开发者」。任选一种方法：
    - 双击打开一次后，到「系统设置 → 隐私与安全性」，在页面下方点「仍要打开」
    - 或在终端执行：
      ```bash
-     xattr -dr com.apple.quarantine /Applications/Translator.app
+     xattr -dr com.apple.quarantine /Applications/Capslate.app
      ```
 
 ## 从源码编译安装
@@ -43,7 +43,7 @@ macOS 菜单栏截图翻译工具：按一下快捷键，框选屏幕上任意�
 ./build.sh
 ```
 
-脚本会在临时目录编译，装到 `/Applications/Translator.app` 并启动。app 只在菜单栏显示图标，不出现在 Dock。
+脚本会在临时目录编译，装到 `/Applications/Capslate.app` 并启动。app 只在菜单栏显示图标，不出现在 Dock。
 
 签名：如果钥匙串里有名为 `Local Self-Signed Code Signing` 的代码签名证书就用它，否则使用临时签名（ad-hoc）。用固定证书的好处是重新编译后，系统授予的权限不会丢；用临时签名的话，每次重新编译后可能要重新授权。
 
