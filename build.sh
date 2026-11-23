@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 WORK=$(mktemp -d -t translator-build)
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/Translator.app"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O -swift-version 5 -parse-as-library \
   -target arm64-apple-macos26.0 \
@@ -15,6 +15,7 @@ swiftc -O -swift-version 5 -parse-as-library \
   -o "$APP/Contents/MacOS/Translator"
 
 cp Info.plist "$APP/Contents/"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # Prefer a stable self-signed identity in the login keychain, so macOS permissions survive rebuilds.
 # Without it, fall back to ad-hoc signing (permissions may need re-granting after each rebuild).
 IDENTITY="Local Self-Signed Code Signing"
