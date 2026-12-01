@@ -1,0 +1,216 @@
+<Window x:Class="Capslate.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:Capslate.Core"
+        Title="Capslate · 设置" Width="820" Height="620" MinWidth="700" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource CsFont}" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,18,0,8" />
+        </Style>
+    </Window.Resources>
+
+    <TabControl x:Name="Tabs" Margin="12">
+        <!-- 通用 -->
+        <TabItem Header="通用" x:Name="GeneralTab">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="16,4,16,16" MaxWidth="680" HorizontalAlignment="Left">
+                    <TextBlock Text="外观" Style="{StaticResource Section}" Margin="0,8,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="主题" VerticalAlignment="Center" />
+                        <ComboBox x:Name="ThemeBox" Grid.Column="1" Width="200" HorizontalAlignment="Left" SelectionChanged="ThemeBox_Changed">
+                            <ComboBoxItem Content="跟随系统" Tag="system" />
+                            <ComboBoxItem Content="明亮" Tag="light" />
+                            <ComboBoxItem Content="暗黑" Tag="dark" />
+                        </ComboBox>
+                        <TextBlock Grid.Row="1" Text="翻译窗口字号" VerticalAlignment="Center" Margin="0,10,0,0" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,0">
+                            <Slider x:Name="FontSlider" Width="220" Minimum="11" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="FontSlider_Changed" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FontValue" Width="30" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Text="翻译窗口位置" VerticalAlignment="Center" Margin="0,10,0,0" />
+                        <ComboBox x:Name="PositionBox" Grid.Row="2" Grid.Column="1" Width="200" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                  SelectionChanged="PositionBox_Changed">
+                            <ComboBoxItem Content="跟随鼠标" Tag="mouse" />
+                            <ComboBoxItem Content="上次位置" Tag="last" />
+                        </ComboBox>
+                    </Grid>
+
+                    <TextBlock Text="功能" Style="{StaticResource Section}" />
+                    <CheckBox x:Name="MergeBox" Content="OCR 断行合并（把被拆成多行的同一段文字合回去）" Click="MergeBox_Click" />
+                    <CheckBox x:Name="WatchBox" Content="剪贴板监听（复制文字后自动翻译）" Click="WatchBox_Click" Margin="0,8,0,0" />
+                    <CheckBox x:Name="AutostartBox" Content="开机自动启动" Click="AutostartBox_Click" Margin="0,8,0,0" />
+                    <TextBlock x:Name="AutostartNote" Style="{StaticResource Caption}" Foreground="Red" Visibility="Collapsed" Margin="0,4,0,0" />
+
+                    <TextBlock Text="识字（OCR）" Style="{StaticResource Section}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="识字语言" VerticalAlignment="Center" Width="140" />
+                        <ComboBox x:Name="OcrLangBox" Width="260" SelectionChanged="OcrLangBox_Changed" DisplayMemberPath="Name" />
+                    </StackPanel>
+                    <TextBlock x:Name="OcrInstalled" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                    <Border x:Name="OcrHintPanel" Margin="0,10,0,0" Padding="12" CornerRadius="8" BorderThickness="1"
+                            BorderBrush="#80F7A30C" Background="#14F7A30C">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="没装中文识字组件：截图里的中文认不出来" />
+                            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="打开「设置 → 时间和语言 → 语言和区域」，点「添加语言」，选「中文(简体，中国)」装好，再重启 Capslate。只想装识字部分的话，也可以在管理员 PowerShell 里运行下面这行命令。" />
+                            <TextBox x:Name="OcrCommand" IsReadOnly="True" Margin="0,8,0,0" FontFamily="Consolas" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="打开语言设置" Click="OpenLanguageSettings_Click" />
+                                <Button Content="复制命令" Click="CopyOcrCommand_Click" Margin="8,0,0,0" />
+                                <Button Content="重新检测" Click="RecheckOcr_Click" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="关于" Style="{StaticResource Section}" />
+                    <TextBlock x:Name="AboutText" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- 快捷键 -->
+        <TabItem Header="快捷键" x:Name="ShortcutsTab">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="16,8,16,16" MaxWidth="680" HorizontalAlignment="Left">
+                    <CheckBox x:Name="HotkeysOffBox" Content="停用所有快捷键" Click="HotkeysOffBox_Click" />
+                    <Grid x:Name="ShortcutGrid" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0"
+                               Text="点一下右边的框再按组合键；Delete 或 Backspace 清除，Esc 取消。必须包含 Ctrl、Alt 或 Win。" />
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                               Text="设成全局快捷键的组合，其他软件里就不能再用了，尽量别选 Ctrl+C、Ctrl+W 这类常用键。" />
+                    <TextBlock x:Name="HotkeyFailures" Style="{StaticResource Caption}" Foreground="Red" Opacity="1" Margin="0,6,0,0" Visibility="Collapsed" />
+                    <Button Content="恢复默认快捷键" Click="ResetShortcuts_Click" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- 翻译源 -->
+        <TabItem Header="翻译源" x:Name="ProvidersTab">
+            <Grid Margin="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="230" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="AddButton" Content="添加…" Click="AddProvider_Click" />
+                        <Button Content="删除" Click="RemoveProvider_Click" Margin="6,0,0,0" />
+                        <Button Content="↑" Click="MoveUp_Click" Margin="6,0,0,0" ToolTip="上移" />
+                        <Button Content="↓" Click="MoveDown_Click" Margin="6,0,0,0" ToolTip="下移" />
+                    </StackPanel>
+                    <ListBox x:Name="ProviderList" SelectionChanged="ProviderList_Changed">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type core:Provider}">
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox IsChecked="{Binding Enabled}" Click="ProviderEnabled_Click" VerticalAlignment="Center" ToolTip="启用" />
+                                    <StackPanel Margin="4,0,0,0">
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Text="{Binding KindLabel}" FontSize="11" Opacity="0.65" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Editor" Margin="4,0,8,8">
+                        <TextBlock x:Name="EditorKind" Style="{StaticResource Section}" Margin="0,0,0,8" />
+                        <TextBlock Text="名称" />
+                        <TextBox x:Name="NameBox" TextChanged="ProviderField_Changed" Margin="0,4,0,0" />
+                        <StackPanel x:Name="BaseUrlRow" Margin="0,10,0,0">
+                            <TextBlock x:Name="BaseUrlLabel" Text="接口地址" />
+                            <TextBox x:Name="BaseUrlBox" TextChanged="ProviderField_Changed" Margin="0,4,0,0" />
+                            <TextBlock x:Name="BaseUrlHint" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel x:Name="ModelRow" Margin="0,10,0,0">
+                            <TextBlock Text="模型" />
+                            <TextBox x:Name="ModelBox" TextChanged="ProviderField_Changed" Margin="0,4,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="例如 deepseek-chat、gpt-4o-mini" />
+                        </StackPanel>
+                        <StackPanel x:Name="KeyRow" Margin="0,10,0,0">
+                            <TextBlock Text="API Key（只保存在这台电脑上，加密存放）" />
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Content="保存密钥" Click="SaveKey_Click" Margin="8,0,0,0" />
+                                <PasswordBox x:Name="KeyBox" />
+                            </DockPanel>
+                            <TextBlock x:Name="KeyNote" Style="{StaticResource Caption}" Foreground="Green" Opacity="1" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <TextBlock x:Name="GoogleNote" Style="{StaticResource Caption}" Margin="0,10,0,0"
+                                   Text="免费，不用密钥。这是谷歌网页翻译的非官方接口，可能被限流；需要能访问谷歌的网络（会使用系统代理设置）。" />
+                        <StackPanel x:Name="PromptRow" Margin="0,14,0,0">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="恢复默认提示词" Click="ResetPrompt_Click" />
+                                <TextBlock Text="翻译提示词" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox x:Name="PromptBox" TextChanged="ProviderField_Changed" AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="130" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{}{target_lang} 替换成目标语言，{source_lang} 替换成原文语言" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button x:Name="TestButton" Content="测试" Click="Test_Click" />
+                            <TextBox x:Name="TestNote" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap"
+                                     MaxWidth="440" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+                <TextBlock x:Name="NoProvider" Grid.Column="1" Text="选择左侧的翻译源进行设置" Opacity="0.6"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            </Grid>
+        </TabItem>
+
+        <!-- 翻译记录 -->
+        <TabItem Header="翻译记录" x:Name="HistoryTab">
+            <Grid Margin="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button x:Name="ClearHistoryButton" DockPanel.Dock="Right" Content="清空" Click="ClearHistory_Click" />
+                        <TextBlock x:Name="HistoryCount" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ListBox x:Name="HistoryList" SelectionChanged="HistoryList_Changed">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type core:HistoryEntry}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding FirstLine}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="11" Opacity="0.65" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="HistoryDetail" Margin="4,0,8,8" />
+                </ScrollViewer>
+                <TextBlock x:Name="HistoryEmpty" Grid.Column="1" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+        </TabItem>
+    </TabControl>
+</Window>

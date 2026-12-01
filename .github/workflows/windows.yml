@@ -1,0 +1,55 @@
+name: windows
+
+# Builds Capslate for Windows (windows/), runs the tests and an unattended self-test on a real
+# Windows machine, and uploads the single-file exe as the "Capslate-windows-x64" artifact.
+on:
+  push:
+    branches: [claude/project-thread-enashh]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test core logic
+        run: dotnet test windows/Capslate.Tests/Capslate.Tests.csproj -c Release
+
+      - name: Publish one self-contained exe
+        run: dotnet publish windows/Capslate/Capslate.csproj -c Release -r win-x64 -o out
+
+      - name: Self-test on this Windows machine
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'selftest'
+          $p = Start-Process -FilePath 'out\Capslate.exe' -ArgumentList '--self-test', $dir -PassThru
+          $null = $p.Handle   # keeps ExitCode readable after exit
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host 'self-test timed out' }
+          Get-Content (Join-Path $dir 'self-test.log') -ErrorAction SilentlyContinue
+          # Window snapshots, base64 in the log so they can be checked without downloading artifacts.
+          foreach ($f in Get-ChildItem $dir -Filter *.png -ErrorAction SilentlyContinue) {
+            Write-Host "=== PNG $($f.Name) ==="
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
+            Write-Host '=== END ==='
+          }
+          if ($p.ExitCode -ne 0) { throw "self-test failed (exit code $($p.ExitCode))" }
+
+      - name: Package
+        shell: pwsh
+        run: Copy-Item windows/README.md out/README.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Capslate-windows-x64
+          path: out/
+          if-no-files-found: error
