@@ -85,9 +85,9 @@ public static class Theme
         if (Glass)
         {
             // Tints laid over the Acrylic blur: light enough to keep the glass look, dense enough for crisp text.
-            r["CsWindowBg"] = dark ? B(0x66202020) : B(0x80F7F7F7);
+            r["CsWindowBg"] = dark ? B(0xB31C1C1C) : B(0x80F7F7F7);
             r["CsWindowBorder"] = B(0x00000000); // Windows 11 draws the window border itself
-            r["CsCardBg"] = dark ? B(0x8C2C2C2C) : B(0xC7FFFFFF);
+            r["CsCardBg"] = dark ? B(0xCC2B2B2B) : B(0xC7FFFFFF);
             r["CsCardBorder"] = dark ? B(0x1FFFFFFF) : B(0x14000000);
             r["CsButtonBg"] = dark ? B(0x1AFFFFFF) : B(0x99FFFFFF);
             r["CsButtonHover"] = dark ? B(0x2EFFFFFF) : B(0xE6FFFFFF);
