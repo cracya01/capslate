@@ -67,6 +67,9 @@ public static class Theme
         return b;
     }
 
+    /// <summary>True when windows get the frosted-glass backdrop, so the window and card colors are see-through tints.</summary>
+    public static bool Glass { get; private set; }
+
     public static void Apply(string setting)
     {
         var app = Application.Current;
@@ -77,23 +80,38 @@ public static class Theme
             _ => ThemeMode.System,
         };
         bool dark = IsDark(setting);
+        Glass = Backdrop.Supported;
         var r = app.Resources;
-        r["CsWindowBg"] = dark ? B(0xFF202020) : B(0xFFF3F3F3);
-        r["CsWindowBorder"] = dark ? B(0xFF3A3A3A) : B(0xFFD5D5D5);
-        r["CsCardBg"] = dark ? B(0xFF2B2B2B) : B(0xFFFFFFFF);
-        r["CsCardBorder"] = dark ? B(0xFF383838) : B(0xFFE3E3E3);
+        if (Glass)
+        {
+            // Tints laid over the Acrylic blur: light enough to keep the glass look, dense enough for crisp text.
+            r["CsWindowBg"] = dark ? B(0x66202020) : B(0x80F7F7F7);
+            r["CsWindowBorder"] = B(0x00000000); // Windows 11 draws the window border itself
+            r["CsCardBg"] = dark ? B(0x8C2C2C2C) : B(0xC7FFFFFF);
+            r["CsCardBorder"] = dark ? B(0x1FFFFFFF) : B(0x14000000);
+            r["CsButtonBg"] = dark ? B(0x1AFFFFFF) : B(0x99FFFFFF);
+            r["CsButtonHover"] = dark ? B(0x2EFFFFFF) : B(0xE6FFFFFF);
+        }
+        else
+        {
+            r["CsWindowBg"] = dark ? B(0xFF202020) : B(0xFFF3F3F3);
+            r["CsWindowBorder"] = dark ? B(0xFF3A3A3A) : B(0xFFD5D5D5);
+            r["CsCardBg"] = dark ? B(0xFF2B2B2B) : B(0xFFFFFFFF);
+            r["CsCardBorder"] = dark ? B(0xFF383838) : B(0xFFE3E3E3);
+            r["CsButtonBg"] = dark ? B(0xFF353535) : B(0xFFF0F0F0);
+            r["CsButtonHover"] = dark ? B(0xFF404040) : B(0xFFE4E4E4);
+        }
         r["CsText"] = dark ? B(0xFFFFFFFF) : B(0xFF1B1B1B);
-        r["CsSubText"] = dark ? B(0xFFA8A8A8) : B(0xFF616161);
-        r["CsFaintText"] = dark ? B(0xFF787878) : B(0xFF9A9A9A);
-        r["CsButtonBg"] = dark ? B(0xFF353535) : B(0xFFF0F0F0);
-        r["CsButtonHover"] = dark ? B(0xFF404040) : B(0xFFE4E4E4);
+        r["CsSubText"] = dark ? B(0xFFB4B4B4) : B(0xFF5C5C5C);
+        r["CsFaintText"] = dark ? B(0xFF8A8A8A) : B(0xFF8E8E8E);
         r["CsButtonOn"] = dark ? B(0xFFFFFFFF) : B(0xFF1B1B1B);
         r["CsButtonOnText"] = dark ? B(0xFF1B1B1B) : B(0xFFFFFFFF);
-        r["CsAccent"] = B(0xFF0067C0);
-        r["CsAccentHover"] = B(0xFF1975C5);
+        r["CsAccent"] = dark ? B(0xFF0078D4) : B(0xFF0067C0);
+        r["CsAccentHover"] = dark ? B(0xFF1A86D9) : B(0xFF1975C5);
         r["CsError"] = dark ? B(0xFFFF99A4) : B(0xFFC42B1C);
         r["CsWarn"] = B(0xFFF7A30C);
         r["CsSkeleton"] = dark ? B(0x22FFFFFF) : B(0x16000000);
+        Backdrop.ApplyAll();
     }
 }
 

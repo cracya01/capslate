@@ -26,12 +26,8 @@ public partial class TranslateWindow : Window
     {
         InitializeComponent();
         DataContext = Model;
-        SourceInitialized += (_, _) =>
-        {
-            _hwnd = new WindowInteropHelper(this).Handle;
-            int round = Win32.DWMWCP_ROUND; // Windows 11 rounded corners; ignored on Windows 10
-            Win32.DwmSetWindowAttribute(_hwnd, Win32.DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        };
+        SourceInitialized += (_, _) => _hwnd = new WindowInteropHelper(this).Handle;
+        Backdrop.Attach(this); // frosted glass on Windows 11, rounded corners
         Deactivated += (_, _) => { if (!Model.Pinned && IsVisible) HideWindow(); };
         PreviewKeyDown += OnPreviewKeyDown;
     }

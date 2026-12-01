@@ -21,14 +21,40 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # PaddleOCR's multilingual recognizer (PP-OCRv6_rec_small: English, Japanese, Chinese, Spanish,
+      # Portuguese, French, German…). Taken from the rapidocr 3.10.0 package on PyPI and checked against
+      # the SHA256 that RapidOCR publishes for it; it gets embedded in the exe.
+      - name: Fetch OCR model
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $want = '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884'
+          $dest = 'windows/Capslate/Models/PP-OCRv6_rec_small.onnx'
+          pip download rapidocr==3.10.0 --no-deps --only-binary=:all: -d "$env:RUNNER_TEMP/whl" -q
+          $whl = Get-ChildItem "$env:RUNNER_TEMP/whl" -Filter 'rapidocr-3.10.0-*.whl' | Select-Object -First 1
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($whl.FullName)
+          $entry = $zip.Entries | Where-Object FullName -eq 'rapidocr/models/PP-OCRv6_rec_small.onnx'
+          [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
+          $zip.Dispose()
+          $got = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $want) { throw "OCR model checksum mismatch: $got" }
+          Write-Host "OCR model OK: $((Get-Item $dest).Length) bytes"
+
       - name: Test core logic
+        timeout-minutes: 10
         run: dotnet test windows/Capslate.Tests/Capslate.Tests.csproj -c Release
 
       - name: Publish one self-contained exe
-        run: dotnet publish windows/Capslate/Capslate.csproj -c Release -r win-x64 -o out
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          dotnet publish windows/Capslate/Capslate.csproj -c Release -r win-x64 -o out
+          Get-ChildItem out | ForEach-Object { Write-Host ("{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
 
       - name: Self-test on this Windows machine
         shell: pwsh
+        timeout-minutes: 8
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'selftest'
           $p = Start-Process -FilePath 'out\Capslate.exe' -ArgumentList '--self-test', $dir -PassThru
@@ -42,11 +68,11 @@ jobs:
             for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
             Write-Host '=== END ==='
           }
-          if ($p.ExitCode -ne 0) { throw "self-test failed (exit code $($p.ExitCode))" }
-
-      - name: Package
-        shell: pwsh
-        run: Copy-Item windows/README.md out/README.md
+          Get-Process Capslate -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "exit code: $($p.ExitCode)"
+          $log = Get-Content (Join-Path $dir 'self-test.log') -Raw -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0 -or -not $log -or $log -notmatch 'ALL PASSED') { throw "self-test failed (exit code $($p.ExitCode))" }
+          Copy-Item windows/README.md out/README.md
 
       - uses: actions/upload-artifact@v4
         with:

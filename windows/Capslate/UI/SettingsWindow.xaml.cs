@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        Backdrop.Attach(this); // frosted glass on Windows 11
         BuildShortcutRows();
         History.Shared.Changed += () => Dispatcher.BeginInvoke(RefreshHistory);
         _s.PropertyChanged += (_, e) =>
@@ -33,7 +34,6 @@ public partial class SettingsWindow : Window
             if (e.PropertyName == nameof(AppSettings.ClipboardWatch)) WatchBox.IsChecked = _s.ClipboardWatch;
             if (e.PropertyName == nameof(AppSettings.HotkeysDisabled)) HotkeysOffBox.IsChecked = _s.HotkeysDisabled;
         };
-        OcrCommand.Text = OcrService.InstallCommand;
         var ver = typeof(SettingsWindow).Assembly.GetName().Version;
         AboutText.Text = $"Capslate for Windows {ver?.ToString(3)} · 设置、密钥和翻译记录都只保存在这台电脑的 %APPDATA%\\Capslate 里。";
     }
@@ -126,21 +126,31 @@ public partial class SettingsWindow : Window
         try { langs = OcrService.Available(); }
         catch (Exception) { langs = Array.Empty<(string, string)>(); }
 
-        var choices = new List<OcrChoice> { new("auto", "自动（有中文组件时中文优先）") };
-        choices.AddRange(langs.Select(l => new OcrChoice(l.Tag, $"{l.Name}（{l.Tag}）")));
-        if (_s.OcrLanguage != "auto" && choices.All(c => c.Tag != _s.OcrLanguage))
-            choices.Add(new OcrChoice(_s.OcrLanguage, $"{_s.OcrLanguage}（没装）"));
+        var choices = new List<OcrChoice>
+        {
+            new(OcrService.Auto, "PaddleOCR（英日西葡法德中等，自动，推荐）"),
+        };
+        choices.AddRange(langs.Select(l => new OcrChoice(OcrService.WinPrefix + l.Tag, $"Windows 自带识字：{l.Name}")));
+        if (OcrService.IsWindowsChoice(_s.OcrLanguage) && choices.All(c => c.Tag != OcrService.WinPrefix + OcrService.WindowsTag(_s.OcrLanguage)))
+            choices.Add(new OcrChoice(OcrService.WinPrefix + OcrService.WindowsTag(_s.OcrLanguage), $"Windows 自带识字：{OcrService.WindowsTag(_s.OcrLanguage)}（没装）"));
+        var current = OcrService.IsWindowsChoice(_s.OcrLanguage) ? OcrService.WinPrefix + OcrService.WindowsTag(_s.OcrLanguage) : _s.OcrLanguage;
         bool was = _loading;
         _loading = true;
         OcrLangBox.ItemsSource = choices;
-        OcrLangBox.SelectedItem = choices.FirstOrDefault(c => c.Tag == _s.OcrLanguage) ?? choices[0];
+        OcrLangBox.SelectedItem = choices.FirstOrDefault(c => c.Tag == current) ?? choices[0];
         _loading = was;
 
-        OcrInstalled.Text = langs.Count == 0
-            ? "这台电脑还没装任何识字组件。"
-            : "已装的识字语言：" + string.Join("、", langs.Select(l => l.Name));
-        bool hasZh = langs.Any(l => l.Tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase));
-        OcrHintPanel.Visibility = hasZh ? Visibility.Collapsed : Visibility.Visible;
+        OcrInstalled.Text =
+            "PaddleOCR 随程序自带、离线运行，不用选语言：一个多语模型同时认英文、日文、中文、西班牙文、葡萄牙文、法文、德文等（含 á é ñ ç ã õ 等重音字母），一张图里混着几种语言也行。" +
+            (langs.Count == 0 ? "" : "\nWindows 自带识字已装的语言：" + string.Join("、", langs.Select(l => l.Name)) + "。");
+
+        if (PaddleOcr.LoadError is { } err)
+        {
+            OcrHintTitle.Text = "PaddleOCR 没能加载，现在识字用的是 Windows 自带识字";
+            OcrHintBody.Text = "原因：" + err + "\nWindows 自带识字只认已装语言的文字。要认日文、西班牙文等，可以在「设置 → 时间和语言 → 语言和区域」里添加对应语言。";
+            OcrHintPanel.Visibility = Visibility.Visible;
+        }
+        else OcrHintPanel.Visibility = Visibility.Collapsed;
     }
 
     private void OcrLangBox_Changed(object sender, SelectionChangedEventArgs e)
@@ -155,7 +165,6 @@ public partial class SettingsWindow : Window
         catch (Exception) { }
     }
 
-    private void CopyOcrCommand_Click(object sender, RoutedEventArgs e) => ClipboardUtil.SetText(OcrService.InstallCommand);
     private void RecheckOcr_Click(object sender, RoutedEventArgs e) => LoadOcr();
 
     // MARK: Shortcuts

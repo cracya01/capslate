@@ -41,7 +41,7 @@
         </Style>
     </Window.Resources>
 
-    <Border BorderBrush="{DynamicResource CsWindowBorder}" BorderThickness="1" Background="{DynamicResource CsWindowBg}">
+    <Border BorderBrush="{DynamicResource CsWindowBorder}" BorderThickness="1" Background="Transparent">
         <Grid Margin="14,12,14,14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

@@ -98,7 +98,7 @@ public static class RegionPicker
             _dimmed = new Bitmap(screen.Width, screen.Height, PixelFormat.Format32bppPArgb);
             using var g = Graphics.FromImage(_dimmed);
             g.DrawImage(_full, new Rectangle(0, 0, screen.Width, screen.Height), SourceRect(new Rectangle(0, 0, screen.Width, screen.Height)), GraphicsUnit.Pixel);
-            using var shade = new SolidBrush(Color.FromArgb(110, 0, 0, 0));
+            using var shade = new SolidBrush(Color.FromArgb(120, 0, 0, 0));
             g.FillRectangle(shade, 0, 0, screen.Width, screen.Height);
         }
 
@@ -120,27 +120,79 @@ public static class RegionPicker
 
         protected override void OnPaintBackground(WinForms.PaintEventArgs e) { /* everything is drawn in OnPaint */ }
 
+        private const string Hint = "拖动鼠标框选要识别的区域  ·  Esc 或右键取消";
+        private static readonly Color Accent = Color.FromArgb(255, 76, 194, 255);   // Fluent accent, readable on the dimmed screen
+
+        private float Px(float dip) => dip * DeviceDpi / 96f;
+
+        private static GraphicsPath Pill(RectangleF r, float radius)
+        {
+            var p = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        /// <summary>A dark rounded label like the Windows 11 tooltips.</summary>
+        private RectangleF Label(Graphics g, string text, PointF at, bool centered)
+        {
+            // Microsoft YaHei UI has both the Chinese hint and Latin digits (Segoe UI has no Chinese).
+            using var useFont = new Font("Microsoft YaHei UI", 13f * DeviceDpi / 96f, FontStyle.Regular, GraphicsUnit.Pixel);
+            var size = g.MeasureString(text, useFont);
+            var r = new RectangleF(centered ? at.X - (size.Width + Px(20)) / 2 : at.X, at.Y, size.Width + Px(20), size.Height + Px(10));
+            using var path = Pill(r, r.Height / 2);
+            using var bg = new SolidBrush(Color.FromArgb(225, 32, 32, 32));
+            using var border = new Pen(Color.FromArgb(60, 255, 255, 255), 1);
+            g.FillPath(bg, path);
+            g.DrawPath(border, path);
+            g.DrawString(text, useFont, Brushes.White, r.X + Px(10), r.Y + Px(5));
+            return r;
+        }
+
+        private Rectangle HintRect => new(0, 0, Width, (int)Px(80));
+
         protected override void OnPaint(WinForms.PaintEventArgs e)
         {
             var g = e.Graphics;
             g.CompositingMode = CompositingMode.SourceCopy;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.DrawImage(_dimmed, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
+            g.CompositingMode = CompositingMode.SourceOver;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+            if (_start == null && (_sel.Width <= 0 || _sel.Height <= 0))
+            {
+                // Only on the monitor with the mouse, so the hint isn't repeated on every screen.
+                if (_screen.Contains(WinForms.Cursor.Position)) Label(g, Hint, new PointF(Width / 2f, Px(24)), centered: true);
+                return;
+            }
             if (_sel.Width <= 0 || _sel.Height <= 0) return;
 
+            g.SmoothingMode = SmoothingMode.None;
             g.DrawImage(_full, _sel, SourceRect(_sel), GraphicsUnit.Pixel);
-            g.CompositingMode = CompositingMode.SourceOver;
-            using var pen = new Pen(Color.FromArgb(255, 0, 120, 215), 2);
-            g.DrawRectangle(pen, _sel.X, _sel.Y, _sel.Width - 1, _sel.Height - 1);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(Accent, Px(2)))
+                g.DrawRectangle(pen, _sel.X, _sel.Y, _sel.Width - 1, _sel.Height - 1);
 
-            var label = $"{_sel.Width} × {_sel.Height}";
-            using var font = new Font("Segoe UI", 9f * DeviceDpi / 96f, FontStyle.Regular, GraphicsUnit.Point);
-            var size = g.MeasureString(label, font);
-            float lx = _sel.X, ly = _sel.Y - size.Height - 6;
-            if (ly < 0) ly = _sel.Y + 6;
-            using var bg = new SolidBrush(Color.FromArgb(200, 32, 32, 32));
-            g.FillRectangle(bg, lx, ly, size.Width + 8, size.Height + 2);
-            g.DrawString(label, font, Brushes.White, lx + 4, ly + 1);
+            // Round handles on the corners, Windows Snipping Tool style.
+            float hr = Px(4.5f);
+            using var fill = new SolidBrush(Color.White);
+            using var ring = new Pen(Accent, Px(1.5f));
+            foreach (var c in new[] { new PointF(_sel.Left, _sel.Top), new PointF(_sel.Right, _sel.Top),
+                                      new PointF(_sel.Left, _sel.Bottom), new PointF(_sel.Right, _sel.Bottom) })
+            {
+                g.FillEllipse(fill, c.X - hr, c.Y - hr, hr * 2, hr * 2);
+                g.DrawEllipse(ring, c.X - hr, c.Y - hr, hr * 2, hr * 2);
+            }
+
+            float ly = _sel.Y - Px(34);
+            if (ly < Px(4)) ly = _sel.Y + Px(8);
+            Label(g, $"{_sel.Width} × {_sel.Height}", new PointF(_sel.X, ly), centered: false);
         }
 
         private Rectangle Norm(Point a, Point b) =>
@@ -151,7 +203,8 @@ public static class RegionPicker
             var old = _sel;
             _sel = r;
             var dirty = Rectangle.Union(old, r);
-            dirty.Inflate(4, 60); // include the size label
+            int pad = (int)Px(60);
+            dirty.Inflate(pad, pad); // include the corner handles and the size label
             Invalidate(dirty);
         }
 
@@ -161,6 +214,7 @@ public static class RegionPicker
             if (e.Button != WinForms.MouseButtons.Left) return;
             _start = e.Location;
             Capture = true;
+            Invalidate(HintRect); // the hint goes away while dragging
             SetSelection(Rectangle.Empty);
         }
 
@@ -175,7 +229,7 @@ public static class RegionPicker
             _start = null;
             Capture = false;
             var r = Norm(s, e.Location);
-            if (r.Width < 4 || r.Height < 4) { SetSelection(Rectangle.Empty); return; } // a click: keep waiting
+            if (r.Width < 4 || r.Height < 4) { SetSelection(Rectangle.Empty); Invalidate(HintRect); return; } // a click: keep waiting
             r.Offset(_screen.Location);
             _done(r);
         }

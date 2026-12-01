@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:Capslate.Core"
         Title="Capslate · 设置" Width="820" Height="620" MinWidth="700" MinHeight="520"
-        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource CsFont}" FontSize="13">
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource CsFont}" FontSize="13"
+        Background="{DynamicResource CsWindowBg}">
     <Window.Resources>
         <Style x:Key="Caption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
@@ -17,7 +18,7 @@
         </Style>
     </Window.Resources>
 
-    <TabControl x:Name="Tabs" Margin="12">
+    <TabControl x:Name="Tabs" Margin="12" Background="Transparent">
         <!-- 通用 -->
         <TabItem Header="通用" x:Name="GeneralTab">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -61,20 +62,17 @@
 
                     <TextBlock Text="识字（OCR）" Style="{StaticResource Section}" />
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="识字语言" VerticalAlignment="Center" Width="140" />
-                        <ComboBox x:Name="OcrLangBox" Width="260" SelectionChanged="OcrLangBox_Changed" DisplayMemberPath="Name" />
+                        <TextBlock Text="识字方式" VerticalAlignment="Center" Width="140" />
+                        <ComboBox x:Name="OcrLangBox" Width="340" SelectionChanged="OcrLangBox_Changed" DisplayMemberPath="Name" />
                     </StackPanel>
                     <TextBlock x:Name="OcrInstalled" Style="{StaticResource Caption}" Margin="0,8,0,0" />
                     <Border x:Name="OcrHintPanel" Margin="0,10,0,0" Padding="12" CornerRadius="8" BorderThickness="1"
-                            BorderBrush="#80F7A30C" Background="#14F7A30C">
+                            BorderBrush="#80F7A30C" Background="#14F7A30C" Visibility="Collapsed">
                         <StackPanel>
-                            <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="没装中文识字组件：截图里的中文认不出来" />
-                            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="打开「设置 → 时间和语言 → 语言和区域」，点「添加语言」，选「中文(简体，中国)」装好，再重启 Capslate。只想装识字部分的话，也可以在管理员 PowerShell 里运行下面这行命令。" />
-                            <TextBox x:Name="OcrCommand" IsReadOnly="True" Margin="0,8,0,0" FontFamily="Consolas" />
+                            <TextBlock x:Name="OcrHintTitle" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock x:Name="OcrHintBody" TextWrapping="Wrap" Margin="0,6,0,0" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="打开语言设置" Click="OpenLanguageSettings_Click" />
-                                <Button Content="复制命令" Click="CopyOcrCommand_Click" Margin="8,0,0,0" />
                                 <Button Content="重新检测" Click="RecheckOcr_Click" Margin="8,0,0,0" />
                             </StackPanel>
                         </StackPanel>

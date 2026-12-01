@@ -37,4 +37,35 @@
     <Resource Include="Assets\capslate.ico" />
   </ItemGroup>
 
+  <!--
+    PaddleOCR on ONNX Runtime CPU, models embedded in the exe: the PP-OCRv5 mobile detector and angle
+    classifier come with RapidOcrNet; the multilingual recognizer PP-OCRv6_rec_small (English, Japanese,
+    Chinese, Spanish, Portuguese, French, German…) is fetched by the build into Models\ (see the workflow).
+    Without it (local builds) the PP-OCRv5 latin recognizer from RapidOcrNet is embedded instead.
+  -->
+  <ItemGroup>
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" GeneratePathProperty="true" />
+  </ItemGroup>
+  <PropertyGroup>
+    <HasMultiRec Condition="Exists('Models\PP-OCRv6_rec_small.onnx')">true</HasMultiRec>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgRapidOcrNet)\models\v5\ch_PP-OCRv5_mobile_det.onnx" LogicalName="ocr/det.onnx" Visible="false" />
+    <EmbeddedResource Include="$(PkgRapidOcrNet)\models\v5\ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx" LogicalName="ocr/cls.onnx" Visible="false" />
+    <EmbeddedResource Include="Models\PP-OCRv6_rec_small.onnx" LogicalName="ocr/rec_multi.onnx" Condition="'$(HasMultiRec)' == 'true'" />
+    <EmbeddedResource Include="$(PkgRapidOcrNet)\models\v5\latin_PP-OCRv5_rec_mobile_infer.onnx" LogicalName="ocr/rec_latin.onnx" Visible="false" Condition="'$(HasMultiRec)' != 'true'" />
+    <EmbeddedResource Include="$(PkgRapidOcrNet)\models\v5\ppocrv5_latin_dict.txt" LogicalName="ocr/dict_latin.txt" Visible="false" Condition="'$(HasMultiRec)' != 'true'" />
+  </ItemGroup>
+  <!-- ONNX Runtime's import libraries (.lib) are only for C++ projects; keep them out of the download. -->
+  <Target Name="DropImportLibs" AfterTargets="Publish">
+    <Delete Files="$(PublishDir)onnxruntime.lib;$(PublishDir)onnxruntime_providers_shared.lib" />
+  </Target>
+
+  <!-- RapidOcrNet would also copy loose model files next to the exe; they are embedded instead. -->
+  <Target Name="NoLooseOcrModels" BeforeTargets="CopyModelsBuild;CopyModelsPublish">
+    <ItemGroup>
+      <Models Remove="@(Models)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

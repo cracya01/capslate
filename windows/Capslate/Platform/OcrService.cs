@@ -15,17 +15,63 @@ namespace Capslate.Platform;
 public sealed record OcrOutcome(string Text, string? Note);
 
 /// <summary>
-/// Text recognition with the OCR engine built into Windows 10/11 (offline, free).
-/// Each Windows OCR engine reads one language, and only languages whose OCR component is installed
-/// are available — Chinese needs the Chinese language pack (or just its OCR feature).
+/// Text recognition. By default PaddleOCR (bundled, offline; see <see cref="PaddleOcr"/>) reads English,
+/// Japanese, Spanish, Portuguese, Chinese and other languages with one model, without choosing a language. The OCR engine built into
+/// Windows is the fallback when PaddleOCR can't load, and can be picked by hand in settings
+/// (setting values "win:&lt;language tag&gt;"; each Windows engine reads one installed language).
 /// </summary>
 public static class OcrService
 {
-    public const string ChineseMissingHint =
-        "没找到中文识字组件，只能按英文识别。安装方法：设置 → 时间和语言 → 语言和区域 → 添加语言 → 中文(简体，中国)，" +
-        "装好后重启 Capslate。也可以用管理员 PowerShell 运行：Add-WindowsCapability -Online -Name \"Language.OCR~~~zh-CN~0.0.1.0\"";
+    public const string Auto = "auto", WinPrefix = "win:";
 
-    public const string InstallCommand = "Add-WindowsCapability -Online -Name \"Language.OCR~~~zh-CN~0.0.1.0\"";
+    public static bool IsWindowsChoice(string language) =>
+        language != Auto && !language.StartsWith("paddle", StringComparison.Ordinal);
+
+    /// <summary>The Windows language tag of a "win:" choice (older settings stored the bare tag).</summary>
+    public static string WindowsTag(string language) =>
+        language.StartsWith(WinPrefix, StringComparison.Ordinal) ? language[WinPrefix.Length..] : language;
+
+    /// <summary>Recognize the text in a picture (a screen capture or a pasted image).</summary>
+    public static async Task<OcrOutcome> RecognizeAsync(Bitmap image, bool merge, string language)
+    {
+        if (IsWindowsChoice(language)) return await WindowsRecognizeAsync(image, merge, WindowsTag(language));
+
+        List<PaddleOcr.Line> lines;
+        try
+        {
+            using var sk = ToSkia(image);
+            lines = await Task.Run(() => PaddleOcr.Recognize(sk));
+        }
+        catch (Exception e)
+        {
+            // PaddleOCR couldn't run on this PC: fall back to the OCR built into Windows.
+            var r = await WindowsRecognizeAsync(image, merge, Auto);
+            return r with { Note = $"PaddleOCR 没能运行（{e.Message}），这次用的是 Windows 自带识字" };
+        }
+        var mergeLines = lines.Select(l => new LineMerger.Line(l.Text, l.Left, l.Top, l.Right, l.Bottom)).ToList();
+        return new OcrOutcome(merge ? LineMerger.Merge(mergeLines) : LineMerger.Plain(mergeLines), null);
+    }
+
+    /// <summary>Small captures are enlarged so short UI labels still give the detector enough pixels.</summary>
+    private static SkiaSharp.SKBitmap ToSkia(Bitmap src)
+    {
+        double scale = Math.Min(src.Width, src.Height) < 48 ? 2 : 1;
+        int w = Math.Max(1, (int)(src.Width * scale)), h = Math.Max(1, (int)(src.Height * scale));
+        using var flat = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(flat))
+        {
+            g.Clear(Color.White); // transparent pixels from pasted images would otherwise read as black
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(src, new Rectangle(0, 0, w, h));
+        }
+        using var ms = new MemoryStream();
+        flat.Save(ms, ImageFormat.Png);
+        ms.Position = 0;
+        return SkiaSharp.SKBitmap.Decode(ms) ?? throw new AppError("图片无法解码");
+    }
+
+    // MARK: Windows built-in OCR
 
     public static IReadOnlyList<(string Tag, string Name)> Available() =>
         OcrEngine.AvailableRecognizerLanguages.Select(l => (l.LanguageTag, l.DisplayName)).ToList();
@@ -42,34 +88,15 @@ public static class OcrService
         return null;
     }
 
-    public static bool HasChinese => Engine("zh-Hans", "zh-CN", "zh-Hant", "zh-TW", "zh") != null;
-
-    /// <summary>Recognize the text in a picture (a screen capture or a pasted image).</summary>
-    public static async Task<OcrOutcome> RecognizeAsync(Bitmap image, bool merge, string language)
+    /// <summary>Windows OCR with one installed language, or (auto) the user's own languages.</summary>
+    private static async Task<OcrOutcome> WindowsRecognizeAsync(Bitmap image, bool merge, string language)
     {
         var bmp = await ToSoftwareBitmapAsync(image);
-
-        if (language != "auto")
-        {
-            var e = Engine(language) ?? throw new AppError($"识字语言「{language}」的组件没装，换一个识字语言或在设置里改回「自动」");
-            return new OcrOutcome(await RunAsync(e, bmp, merge), null);
-        }
-
-        // Auto: the Chinese engine also reads English, but the English engine spaces Latin text better.
-        // Read with Chinese first and switch to English when no Chinese characters came out.
-        var zh = Engine("zh-Hans", "zh-CN", "zh-Hant", "zh-TW", "zh");
-        var en = Engine("en-US", "en");
-        string? note = zh == null ? ChineseMissingHint : null;
-        if (zh != null)
-        {
-            var text = await RunAsync(zh, bmp, merge);
-            if (en == null || text.Any(TextScript.IsHan) || text.Any(TextScript.IsKana)) return new OcrOutcome(text, null);
-            var enText = await RunAsync(en, bmp, merge);
-            return new OcrOutcome(enText.Trim().Length > 0 ? enText : text, null);
-        }
-        var fallback = en ?? OcrEngine.TryCreateFromUserProfileLanguages()
-                       ?? throw new AppError("这台电脑没装任何识字（OCR）组件。" + ChineseMissingHint);
-        return new OcrOutcome(await RunAsync(fallback, bmp, merge), note);
+        OcrEngine? engine = language == Auto
+            ? OcrEngine.TryCreateFromUserProfileLanguages() ?? Engine("en-US", "en")
+            : Engine(language) ?? throw new AppError($"Windows 识字语言「{language}」的组件没装，请在设置里换一个识字方式");
+        if (engine == null) throw new AppError("这台电脑没装任何 Windows 识字组件");
+        return new OcrOutcome(await RunAsync(engine, bmp, merge), null);
     }
 
     private static async Task<string> RunAsync(OcrEngine engine, SoftwareBitmap bmp, bool merge)
@@ -118,23 +145,12 @@ public static class OcrService
         return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
     }
 
-    /// <summary>Warm the OCR engine up in the background so the first real capture is quick.</summary>
+    /// <summary>Load the PaddleOCR models in the background so the first real capture is quick.</summary>
     public static void WarmUp()
     {
-        Task.Run(async () =>
+        Task.Run(() =>
         {
-            try
-            {
-                using var b = new Bitmap(200, 60);
-                using (var g = Graphics.FromImage(b))
-                {
-                    g.Clear(Color.White);
-                    using var f = new Font("Microsoft YaHei UI", 20);
-                    g.DrawString("预热 Warm up", f, Brushes.Black, 4, 10);
-                }
-                await RecognizeAsync(b, false, "auto");
-            }
-            catch (Exception) { }
+            try { PaddleOcr.WarmUp(); } catch (Exception) { /* reported when a capture actually needs it */ }
         });
     }
 }
