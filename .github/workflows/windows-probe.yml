@@ -1,0 +1,23 @@
+name: windows-probe
+
+# Minimal probe: checks that a Windows build runs here and yields a downloadable exe.
+# It does not build Capslate itself.
+on:
+  push:
+    branches: [claude/project-thread-watnxt]
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: windows-latest
+    steps:
+      - name: Build a hello-world exe
+        shell: pwsh
+        run: |
+          dotnet new console -o hello --force
+          dotnet publish hello -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
+          ./out/hello.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-windows
+          path: out/hello.exe
