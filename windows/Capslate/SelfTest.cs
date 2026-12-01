@@ -232,10 +232,23 @@ internal static class SelfTest
             Log("  screens: " + string.Join(", ", WinForms.Screen.AllScreens.Select(s => s.Bounds.ToString())));
         });
 
-        await Step("selection reader (no selection)", async () =>
+        await Step("selection reader", async () =>
         {
+            // Our own window with selected text in front, so the Ctrl+C fallback can only reach Capslate
+            // (never the build machine's console, where Ctrl+C would stop the build).
+            var box = new System.Windows.Controls.TextBox { Text = "Selected sample text", FontSize = 18, Margin = new Thickness(12) };
+            var win = new Window { Title = "Capslate selection test", Width = 420, Height = 120, Topmost = true, Content = box, ShowInTaskbar = false };
+            win.Show();
+            win.Activate();
+            box.Focus();
+            box.SelectAll();
+            await Settle();
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
+            if (Win32.GetForegroundWindow() != hwnd) { win.Close(); Log("  skipped: test window could not take focus on this machine"); return; }
             var t = await SelectionReader.GetAsync();
+            win.Close();
             Log("  got: " + (t == null ? "null" : $"\"{t}\""));
+            if (t != "Selected sample text") throw new Exception("selected text not read");
         });
 
         Log(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");

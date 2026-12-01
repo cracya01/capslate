@@ -60,22 +60,30 @@ jobs:
           $p = Start-Process -FilePath 'out\Capslate.exe' -ArgumentList '--self-test', $dir -PassThru
           $null = $p.Handle   # keeps ExitCode readable after exit
           if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host 'self-test timed out' }
-          Get-Content (Join-Path $dir 'self-test.log') -ErrorAction SilentlyContinue
-          # Window snapshots, base64 in the log so they can be checked without downloading artifacts.
-          foreach ($f in Get-ChildItem $dir -Filter *.png -ErrorAction SilentlyContinue) {
-            Write-Host "=== PNG $($f.Name) ==="
-            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
-            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
-            Write-Host '=== END ==='
-          }
           Get-Process Capslate -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Content (Join-Path $dir 'self-test.log') -ErrorAction SilentlyContinue
           Write-Host "exit code: $($p.ExitCode)"
           $log = Get-Content (Join-Path $dir 'self-test.log') -Raw -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0 -or -not $log -or $log -notmatch 'ALL PASSED') { throw "self-test failed (exit code $($p.ExitCode))" }
           Copy-Item windows/README.md out/README.md
 
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         with:
           name: Capslate-windows-x64
           path: out/
           if-no-files-found: error
+
+      # Window snapshots, base64 in the log so they can be checked without downloading artifacts.
+      - name: Show self-test snapshots
+        if: always()
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'selftest'
+          foreach ($f in Get-ChildItem $dir -Filter *.png -ErrorAction SilentlyContinue) {
+            Write-Host "=== PNG $($f.Name) ==="
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
+            Write-Host '=== END ==='
+          }
